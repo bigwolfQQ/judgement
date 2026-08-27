@@ -1,0 +1,44 @@
+name: 大法庭裁定監控
+
+on:
+  schedule:
+    # 每天台灣時間 09:00 與 18:00 各執行一次（UTC 01:00 / 10:00）
+    - cron: "0 1 * * *"
+    - cron: "0 10 * * *"
+  workflow_dispatch: {}   # 允許在 GitHub 網頁上手動觸發，方便測試
+
+permissions:
+  contents: write
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 設定 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安裝相依套件
+        run: pip install -r requirements.txt
+
+      - name: 執行監控程式
+        env:
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+        run: python monitor.py
+
+      - name: 提交更新後的狀態檔
+        run: |
+          git config user.name "daici-monitor-bot"
+          git config user.email "actions@github.com"
+          git add data/seen.json
+          if ! git diff --cached --quiet; then
+            git commit -m "更新裁定監控狀態 [skip ci]"
+            git push
+          else
+            echo "狀態無變化，不需提交。"
+          fi
